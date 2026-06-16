@@ -1,0 +1,1093 @@
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  	<meta charset="UTF-8">
+  	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  	<title>Пробуем фильтровать на vue 2</title>
+    <!-- CSS Bootstrap 4 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" 
+          integrity="sha384-xOolHFLEh07PJGoPkLv1IbcEPTNtaed2xpHsD9ESMhqIYd0nLMwNLD69Npy4HI+N" 
+          crossorigin="anonymous">
+  	<script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+    <link rel="stylesheet" href="https://zdravclinic.ru/assets/templates/css/doctors_filters.min.css?v=1.2">
+    <link rel="stylesheet" href="https://zdravclinic.ru/assets/templates/all-specialists-rate/all-specialists-rate.css?v=34.8">
+    <link rel="stylesheet" href="style.css?v=1.9">
+  </head>
+  <body>	
+    <div class="container">
+      <div class="row">
+        <div class="col-12">
+        
+        <div id="app">
+          <div class="vue-select-block">
+            
+            <!-- === ПОИСК ПО ИМЕНИ === -->
+            <div class="input-block" ref="inputBlock">
+              <div class="placeholder-input" v-if="showlist_names">Введите имя врача</div>
+                <input type="text" v-model="selectedDoctor"
+                  @focus="showlist_names = true"                
+                  placeholder="Найти врача про ФИО"
+                >
+                <button @click="clearDoctorsNames" v-show="clearNamesBtn"><img src="img/clear.svg" alt="#"></button>
+                <button v-show="!clearNamesBtn"><img src="img/search.svg" alt="#"></button>
+              
+              <div class="filter-list" v-show="showlist_names">
+                <ul>
+                  <li class="cloud-item" v-for="doctor in filteredNames" :key="doctor"
+                      @click = selectDocByName(doctor)
+                  >
+                    {{ doctor }}
+                  </li>
+                </ul>        
+              </div>
+            </div>
+            <!-- === END ПОИСК ПО ИМЕНИ === -->
+            
+            <!-- === ПОИСК ПО СПЕЦИАЛИЗАЦИИ === -->
+            <div class="input-block" ref="specBlock">
+              <div class="placeholder-input" v-if="showlist_specialization">Введите название специализации</div>
+              <input type="text" v-model="selectedSpecialization"
+                  @focus="showlist_specialization = true"
+                  placeholder="Выберите специализацию"
+                >
+              <button @click="clearSpecialize" v-show="clearSpecializeBtn"><img src="img/clear.svg" alt="#"></button>            
+              <button v-show="!clearSpecializeBtn"><img src="img/search.svg" alt="#"></button>
+              
+              <div class="filter-list" v-show="showlist_specialization">
+                <ul>
+                  <li class="cloud-item"
+                      v-for="spec in filteredSpecializations"
+                      :key="spec.name"
+                      @click="selectSpecialize(spec.name)"
+                  >
+                    {{ spec.name }} <span class="small">врачей ({{ spec.count }})</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <!-- === END ПОИСК ПО СПЕЦИАЛИЗАЦИИ === -->
+           
+            <!-- === ВЫБОР КЛИНИКИ === -->
+            <div class="input-block" ref="clinicBlock">
+                <div class="placeholder-input" v-if="showlist_clinic">Клиника:</div>
+                <div class="choosed-clinic"
+                  @click="showlist_clinic = true"
+                >
+                  {{choosedClinic}}
+                  <button @click="clearClinic" v-show="clearClinicBtn"><img src="img/clear.svg" alt="#"></button>                
+                  <button v-show="!clearClinicBtn"><img src="img/search.svg" alt="#"></button>
+                </div>              
+                <div class="filter-list" v-show="showlist_clinic">
+                  <ul>
+                      <li class="cloud-item" v-for="clinic in mergedClinics" :key="clinic.name"  
+                          @click="selectClinic(clinic.name)"
+                      >
+                        <img v-if="clinic.image" :src="clinic.image" alt="" width="20">
+                        {{ clinic.name }}
+                        <!-- к-во врачей -->
+                        <span v-if="clinic.count" class="small"> (врачей {{ clinic.count }})</span>
+                        <span v-if="clinic.distance">({{ clinic.distance }})</span>
+                      </li>
+                    </ul>
+                </div>
+            </div>
+            <!-- === END ВЫБОР КЛИНИКИ === -->
+          </div> <!-- === Окончание всех селектов === -->
+
+          <div class="reset" v-if="hasActiveFilters">
+            <button class="reset" @click="resetAll">Сбросить всё</button>
+          </div>
+
+          <!-- === Доп инфо и доп фильтры === -->
+          <div class="dop-filters-mobile">
+              
+                  <div class="dfm-block">
+                      <div class="dfm-block-header">Найдено врачей: {{ totalDoctorsCount }}</div>
+                          
+                      <div class="clik-open-filters-modal" @click="openModalFilter = !openModalFilter">
+                        <div class="sort-mobile-block">                          
+                            <a href="#" class="sortlink-mobile">
+                                <span class="">Много отзывов</span>
+                                <svg width="12" height="7" viewBox="0 0 12 7" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.23656 0.874233C1.37805 0.732738 1.60746 0.732738 1.74895 0.874233L5.84058 4.96586L9.93221 0.874233C10.0737 0.732738 10.3031 0.732738 10.4446 0.874233C10.5861 1.01573 10.5861 1.24513 10.4446 1.38663L6.09678 5.73446C5.95528 5.87595 5.72588 5.87595 5.58438 5.73446L1.23656 1.38663C1.09506 1.24514 1.09506 1.01573 1.23656 0.874233Z" fill="#929292" stroke="#929292" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </a>                          
+                            
+                            <a href="#" class="">
+                                <span>Фильтры</span>
+                                <div class="filter-img">
+                                    <svg width="19" height="15" viewBox="0 0 19 15" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.3913 3.08691H18.0869" stroke="#151515" stroke-linecap="round"></path><path d="M1.3913 11.4348H18.0869" stroke="#151515" stroke-linecap="round"></path><rect x="7.65217" y="1" width="8.34783" height="4.17391" rx="2.08696" fill="#F1F1F1" stroke="#151515"></rect><rect x="3.47826" y="9.3479" width="8.34783" height="4.17391" rx="2.08696" fill="#F1F1F1" stroke="#151515"></rect></svg>
+                                    <div class="filter-num">{{ selectedFiltersCount }}</div>
+                                </div>
+                            </a>                              
+                        </div>
+                      
+                      
+                        <!-- === Блок, где показываются выбранные позиции === -->
+                        <div class="choosed-filters-block-outer">
+                            <div class="choosed-filters-block">                            
+                                <button class="cfb-doctor active"
+                                  v-show="selectedSpecialization"
+                                >
+                                    {{selectedSpecialization}}
+                                    <a href="#" class="change-doctor">
+                                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M0.96967 0.96967C1.26256 0.676777 1.73744 0.676777 2.03033 0.96967L6 4.93934L9.96967 0.96967C10.2626 0.676777 10.7374 0.676777 11.0303 0.96967C11.3232 1.26256 11.3232 1.73744 11.0303 2.03033L7.06066 6L11.0303 9.96967C11.3232 10.2626 11.3232 10.7374 11.0303 11.0303C10.7374 11.3232 10.2626 11.3232 9.96967 11.0303L6 7.06066L2.03033 11.0303C1.73744 11.3232 1.26256 11.3232 0.96967 11.0303C0.676777 10.7374 0.676777 10.2626 0.96967 9.96967L4.93934 6L0.96967 2.03033C0.676777 1.73744 0.676777 1.26256 0.96967 0.96967Z" fill="white"></path>
+                                        </svg>
+                                    </a>
+                                </button>
+                                            
+                                <button class="cfb-reception">
+                                     {{ receptionType === 'home' ? 'На дому' : 'В клинике' }}
+                                </button>
+
+                                <button class="cfb-reception"
+                                    v-if="selectedGender"
+                                    class="cfb-gender show-filters-link active"
+                                >
+                                  {{ selectedGender === '1' ? 'Муж' : 'Жен' }}
+                                </button>
+                                            
+                                <button class="cfb-metro">
+                                    <svg width="10" height="14" viewBox="0 0 10 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0.4 5.3549C0.4 2.80362 2.46392 0.733252 5 0.733252C7.53608 0.733252 9.6 2.80362 9.6 5.3549C9.6 5.8344 9.427 6.44449 9.11588 7.14456C8.80794 7.83749 8.38036 8.58451 7.90625 9.32818C7.21937 10.4056 6.45414 11.4474 5.83327 12.2927C5.5949 12.6173 5.3778 12.9129 5.1946 13.1703C5.09527 13.2996 4.90119 13.2987 4.80326 13.1675C4.70586 13.0371 4.59988 12.8962 4.48702 12.7461C3.80689 11.8419 2.87689 10.6054 2.07033 9.32947C1.60057 8.58636 1.17899 7.83953 0.875977 7.14672C0.569948 6.44702 0.4 5.83595 0.4 5.3549ZM2.27241 5.26832C2.27241 6.7863 3.48436 8.00598 5 8.00598C6.51564 8.00598 7.72759 6.7863 7.72759 5.26832C7.72759 3.75033 6.51564 2.53065 5 2.53065C3.48436 2.53065 2.27241 3.75033 2.27241 5.26832Z" stroke="#151515" stroke-width="0.8"></path></svg>
+                                    {{ selectedClinic ? selectedClinic : 'Метро'}}
+                                </button>
+
+                                <button
+                                    class="cfb-reception"
+                                    v-if="selectedQualification"
+                                  >
+                                    {{
+                                      selectedQualification === '1'
+                                        ? 'Первая категория'
+                                        : selectedQualification === '2'
+                                          ? 'Вторая категория'
+                                          : 'Высшая категория'
+                                    }}
+                                </button>
+
+                                <button
+                                  class="cfb-reception"
+                                  v-if="selectedAcademicDegree"
+                                >
+                                  {{ selectedAcademicDegree }}
+                                </button>
+
+                                <button
+                                  class="cfb-reception"
+                                  v-if="selectedFrank"
+                                >
+                                  {{ selectedFrank }}
+                                </button>
+                                
+                            </div>
+                        </div>
+                      </div>
+              
+                    </div>
+              
+          </div>
+          <!-- === /Доп инфо и доп фильтры === -->
+          
+          <!-- === МОДАЛКА ДОП ФИЛЬТРОВ === -->
+          <div class="priom-modal-filter" v-show="openModalFilter">
+            <div class="top-priom-modal-filter">
+              <span>Фильтры</span>
+              <a href="https://zdravclinic.ru/doctors/" class="reset-all">Сбросить все</a>
+              <div class="close-priom-modal" @click="openModalFilter = !openModalFilter">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0.616117 0.616117C1.10427 0.127961 1.89573 0.127961 2.38388 0.616117L9 7.23223L15.6161 0.616117C16.1043 0.127961 16.8957 0.127961 17.3839 0.616117C17.872 1.10427 17.872 1.89573 17.3839 2.38388L10.7678 9L17.3839 15.6161C17.872 16.1043 17.872 16.8957 17.3839 17.3839C16.8957 17.872 16.1043 17.872 15.6161 17.3839L9 10.7678L2.38388 17.3839C1.89573 17.872 1.10427 17.872 0.616117 17.3839C0.127961 16.8957 0.127961 16.1043 0.616117 15.6161L7.23223 9L0.616117 2.38388C0.127961 1.89573 0.127961 1.10427 0.616117 0.616117Z" fill="#151515"></path></svg>
+              </div>
+            </div>
+            
+            <div class="start-priom-modal-filter">
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Тип приема</div>
+                <div class="reception-type-mobile">
+                    <div class="modal-filter-item"
+                        :class="{ active: receptionType === 'clinic' }"
+                        @click="receptionType = 'clinic'"
+                      >
+                        В клинике</div>
+                    
+                    <div class="modal-filter-item"
+                      :class="{ active: receptionType === 'home' }"
+                      @click="receptionType = 'home'"
+                    >На дому</div>
+                </div>
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Врачи</div>
+                <div class="block-doctors-mobile">
+                  <div 
+                    v-for="spec in mobileSpecializations"
+                    :key="spec.name" 
+                    class="modal-filter-item"
+                    :class="{ active: selectedSpecialization === spec.name }"
+                    @click="
+                      selectedSpecialization =
+                        selectedSpecialization === spec.name ? '' : spec.name
+                    "
+                  >
+                    {{ spec.name }}
+                  </div>
+                </div>
+                <a class="link-doctors-mobile-all" style="cursor: pointer" @click="lookAllDocsMobile = true">Смотреть все специальности</a>
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Метро, район, клиника</div>
+                  <div class="block-metro-mobile">
+                    <button class="doctor-btn showed-metro" @click="lookAllClinicsMobile = true">
+                      <a class="doctors-priom-modal-metros-list-item">
+
+                        <div>
+                          <img
+                            :src="selectedClinicData.image || '/assets/images/metro/_icon_m_2.png'"
+                            alt=""
+                          >
+                        </div>
+
+                        <div>
+                          {{ selectedClinicData.name || 'Выберите клинику' }}
+                        </div>
+
+                        <div>
+                          <svg width="11" height="17" viewBox="0 0 11 17" fill="none">
+                            <!-- ваш svg -->
+                          </svg>
+                        </div>
+
+                        <div>
+                          {{ selectedClinicData.distance || '' }}
+                        </div>
+
+                      </a>
+                    </button>
+                    <a @click="lookAllClinicsMobile = true" class="mobile-link-choose-metro">Выбрать</a> 
+                  </div>
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Пол</div>
+                <div class="reception-type-mobile">
+                    <div class="modal-filter-item"
+                      :class="{ active: selectedGender === '1' }"
+                      @click="selectedGender = selectedGender === '1' ? '' : '1'"
+                      >
+                        Муж</div>
+                    
+                    <div class="modal-filter-item"
+                      :class="{ active: selectedGender === '2' }"
+                      @click="selectedGender = selectedGender === '2' ? '' : '2'"
+                    >Жен</div>
+                </div>
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Стоимость</div>
+                  <div class="sort-doctor-mobile">
+                    <div class="reception-type-mobile">
+                      <input type="number" v-model.number="priceMin" :min="minPriceAll" :max="maxPriceAll" class="form-control form-control-sm" placeholder="От">
+                      <input type="number" v-model.number="priceMax" :min="minPriceAll" :max="maxPriceAll" class="form-control form-control-sm" placeholder="До">
+                    </div>
+                  </div>                
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Квалификационная категория</div>
+                <div class="reception-type-mobile">
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedQualification === '1' }"
+                    @click="selectedQualification = selectedQualification === '1' ? '' : '1'"
+                  >Первая
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedQualification === '2' }"
+                    @click="selectedQualification = selectedQualification === '2' ? '' : '2'"
+                  >Вторая
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedQualification === '3' }"
+                    @click="selectedQualification = selectedQualification === '3' ? '' : '3'"
+                  >Высшая
+                  </div>
+                </div>
+              </div>
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Ученая степень</div>
+
+                <div class="reception-type-mobile">
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedAcademicDegree === 'Доктор медицинских наук' }"
+                    @click="selectedAcademicDegree = selectedAcademicDegree === 'Доктор медицинских наук' ? '' : 'Доктор медицинских наук'"
+                  >Доктор медицинских наук
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedAcademicDegree === 'Кандидат медицинских наук' }"
+                    @click="selectedAcademicDegree = selectedAcademicDegree === 'Кандидат медицинских наук' ? '' : 'Кандидат медицинских наук'"
+                  >Кандидат медицинских наук
+                  </div>
+                </div>
+              </div>            
+
+              <div class="top-priom-modal-block">
+                <div class="top-priom-modal-block-header">Звание</div>
+
+                <div class="reception-type-mobile">
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedFrank === 'Доцент' }"
+                    @click="selectedFrank = selectedFrank === 'Доцент' ? '' : 'Доцент'"
+                  >
+                    Доцент
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedFrank === 'Профессор' }"
+                    @click="selectedFrank = selectedFrank === 'Профессор' ? '' : 'Профессор'"
+                  >
+                    Профессор
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedFrank === 'Член-корреспондент АН' }"
+                    @click="selectedFrank = selectedFrank === 'Член-корреспондент АН' ? '' : 'Член-корреспондент АН'"
+                  >
+                    Член-корреспондент АН
+                  </div>
+
+                  <div
+                    class="modal-filter-item"
+                    :class="{ active: selectedFrank === 'Академик' }"
+                    @click="selectedFrank = selectedFrank === 'Академик' ? '' : 'Академик'"
+                  >
+                    Академик
+                  </div>
+
+                </div>
+              </div>            
+
+          </div>          
+
+          <!-- === Блок все доктора mobile === -->
+          <div class="doctors-priom-modal-filter" v-show="lookAllDocsMobile">
+            <div class="top-priom-modal-filter-dop-doctors"  @click = "lookAllDocsMobile = false">
+              <div class="close-doctors-priom-modal-filter" style="cursor: pointer">
+                <svg width="12" height="21" viewBox="0 0 12 21" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.7908 1.20921C11.0697 1.48816 11.0697 1.94042 10.7908 2.21936L2.72444 10.2857L10.7908 18.3521C11.0697 18.631 11.0697 19.0833 10.7908 19.3622C10.5118 19.6412 10.0596 19.6412 9.78064 19.3622L1.20921 10.7908C0.930263 10.5118 0.930263 10.0596 1.20921 9.78064L9.78064 1.20921C10.0596 0.930263 10.5118 0.930263 10.7908 1.20921Z" fill="#151515" stroke="#151515" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+              <div class="doctors-priom-modal-filter-title">Врач</div>
+            </div>
+            <div class="doctors-priom-modal-filter-search-form">
+              <input
+                type="text"
+                class="filter-search-doctor-input"
+                v-model="mobileSpecializationSearch"
+                placeholder="Введите специализацию"
+              >
+            </div>
+            <div class="doctors-priom-modal-filter-all-doctors-list">
+              <button
+                v-for="spec in filteredMobileSpecializations"
+                :key="spec.name"
+                type="button"
+                class="doctor-btn"                
+                @click="
+                  selectedSpecialization =
+                    selectedSpecialization === spec.name ? '' : spec.name,
+                    lookAllDocsMobile = false,
+                    openModalFilter = false
+                "
+              >
+                {{ spec.name }}
+              </button>
+
+            </div>
+          </div>
+          <!-- === End Блок все доктора mobile === -->
+          
+          <!-- === Блок все клиники mobile === -->
+          <div class="doctors-priom-modal-filter" v-show="lookAllClinicsMobile">
+            <div class="top-priom-modal-filter-dop-doctors"  @click = "lookAllClinicsMobile = false">
+              <div class="close-doctors-priom-modal-filter" style="cursor: pointer">
+                <svg width="12" height="21" viewBox="0 0 12 21" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.7908 1.20921C11.0697 1.48816 11.0697 1.94042 10.7908 2.21936L2.72444 10.2857L10.7908 18.3521C11.0697 18.631 11.0697 19.0833 10.7908 19.3622C10.5118 19.6412 10.0596 19.6412 9.78064 19.3622L1.20921 10.7908C0.930263 10.5118 0.930263 10.0596 1.20921 9.78064L9.78064 1.20921C10.0596 0.930263 10.5118 0.930263 10.7908 1.20921Z" fill="#151515" stroke="#151515" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+              <div class="doctors-priom-modal-filter-title">Выберите клинику</div>
+            </div>            
+            <div class="doctors-priom-modal-filter-all-doctors-list">
+                <a
+                  v-for="clinic in mergedClinics"
+                  :key="clinic.name"
+                  href="#"
+                  class="doctors-priom-modal-metros-list-item"
+                  :class="{ active: selectedClinic === clinic.name }"
+                  @click.prevent="
+                    selectClinic(clinic.name);
+                    lookAllClinicsMobile = false;
+                    openModalFilter = false;
+                  "
+                >
+                  <div>
+                    <img
+                      v-if="clinic.image"
+                      :src="clinic.image"
+                      alt=""
+                    >
+                  </div>
+
+                  <div>
+                    {{ clinic.name }}
+                  </div>
+
+                  <div>
+                    <svg width="11" height="17" viewBox="0 0 11 17" fill="none">
+                      <!-- ваш svg -->
+                    </svg>
+                  </div>
+
+                  <div>
+                    {{ clinic.distance }}
+                  </div>
+
+                </a>
+
+              </div>
+          </div>
+          <!-- === End Блок все клиники mobile === -->
+
+        </div>
+          <!-- === /Модалка доп фильтров === -->
+
+          
+
+          <!-- === === -->
+        <div class="rows doctor_web_row">
+            <div v-for="(doctor, index) in filteredDoctors" :key="doctor.id" class="item">
+              <!-- === === -->
+              
+                <div class="img_doc">
+                  <img :src="'https://zdravclinic.ru' + doctor.images.image182x283" alt="#">
+                  <div class="age">Стаж более 22 лет</div>
+                  <div class="info">8.9 / <span class="count-reviews">563</span> отзывов </div>
+                </div>
+                <div class="all_params_row">
+                  <div class="param_row">
+                      <div class="metro">
+                         <template v-if="doctor.doc_clinics?.doc_clinics_info?.length">
+                            <span v-for="clinic in doctor.doc_clinics.doc_clinics_info" :key="clinic.metro" class="metro-item">
+                                <img :src="'https://zdravclinic.ru/' + clinic.k_icon_metro" alt="" class="metro-icon">
+                                {{ clinic.metro }}
+                            </span>
+                        </template>
+                        <span v-else>метро не указано</span>
+                      </div>
+                      <div class="name">{{doctor.name}}</div>
+                      <div class="desc">{{doctor.doc_positions.doctor_positions_titles}}</div>
+                  </div>
+                  <a href="https://zdravclinic.ru/doctors/kayasheva-kristina-sergeevna/" class="btn default-btn ">Подробнее</a>
+                </div>
+              <!-- === === -->
+            </div>
+          </div>
+
+          <!-- === Кнопка пордгрузки === -->
+          <div class="text-center mt-4"
+             v-if="visibleDoctors < totalDoctorsCount">
+            <button
+              class="btn btn-primary"
+              @click="loadMoreDoctors"
+            >
+              Показать ещё
+            </button>
+          </div>
+          <!-- === /Кнопка подгрузки === -->
+
+
+
+      	</div> <!-- === /#app === -->    
+
+
+      </div>
+
+    </div>
+    </div>
+    </div>
+
+  <script>    
+      new Vue({
+        el: '#app',  // Указываем, какой элемент на странице нужно "оживить"
+        data: {
+          jsonData: [],   // полностью объект докторов
+          doctorsNames:[],
+          loading: true,    // Флаг загрузки
+          error: null,       // Сообщение об ошибке
+          selectedDoctor: '', // то что в поле ввода докторов по имени  - первый инпут
+          selectedSpecialization: '', // то что в поле ввода специализации
+          showlist_names: false, // показывать список докторов по имени
+          showlist_specialization: false, // показывать список докторов по имени
+          clearNamesBtn: false, // кнопка для очистки имени
+          clearSpecializeBtn: false, // кнопка очистки специализаций
+          doctorsPerPage: 6, // сколько показывать
+          visibleDoctors: 6, // текущий лимит
+          clinic_list: [
+                {
+                  "station": "Бауманская",
+                  "image": "assets/images/metro/_icon_m_2.png",
+                  "distance": "174м"
+                },
+                {
+                  "station": "Октябрьская",
+                  "image": "assets/images/metro/_icon_m_4.png",
+                  "distance": "163м"
+                },
+                {
+                  "station": "Чертановская",
+                  "image": "assets/images/metro/_icon_m_3.png",
+                  "distance": "166м"
+                },
+                {
+                  "station": "Беговая",
+                  "image": "assets/images/metro/_icon_m_5.png",
+                  "distance": "174м"
+                },
+                {
+                  "station": "Щёлковская",
+                  "image": "assets/images/metro/_icon_m_2.png",
+                  "distance": "330м"
+                },
+                {
+                  "station": "Юго-Западная",
+                  "image": "assets/images/metro/_icon_m_7.png",
+                  "distance": "330м"
+                },
+                {
+                  "station": "Отрадное",
+                  "image": "assets/images/metro/_icon_m_3.png",
+                  "distance": "330м"
+                }
+              ],
+          choosedClinic: "Выберите клинику",
+          selectedClinic: "",
+          showlist_clinic: false,
+          clearClinicBtn: false, // кнопка очистки специализаций
+          openModalFilter: false,
+          receptionType: 'clinic', // clinic | home
+          selectedGender: '', // '' | '1' | '2'
+          priceMin: '',
+          priceMax: '',
+          minPriceAll: 0,
+          maxPriceAll: 0,
+          selectedQualification: '',
+          lookAllDocsMobile: false,
+          lookAllClinicsMobile: false,
+          mobileSpecializationSearch: '',
+          selectedAcademicDegree: '',
+          selectedFrank: '',
+        },
+        methods: {
+          loadMoreDoctors() {
+            this.visibleDoctors += this.doctorsPerPage;
+          },
+          selectDocByName(doctor){
+            console.log(doctor);
+            this.selectedDoctor = doctor
+            this.showlist_names = false
+            this.clearNamesBtn = true
+          },
+          selectSpecialize(specialization){
+            //console.log(specialization); - просто слово (например Рефлекотерапевт)
+            this.selectedSpecialization = specialization
+            this.showlist_specialization = false
+            this.clearSpecializeBtn = true
+
+            this.selectedDoctor = ''
+          },
+          selectClinic(clinicName) {
+              this.choosedClinic = clinicName
+              this.selectedClinic = clinicName
+              this.showlist_clinic = false
+              this.clearClinicBtn = true
+
+              // сброс специализации
+              //this.selectedSpecialization = '' - можно сбрасывать специализацию на случай если такойо нет в выбранно клинике
+          },
+          clearClinic() {
+              this.choosedClinic = "Выберите клинику"
+              this.selectedClinic = ''
+              this.clearClinicBtn = false
+          },
+          clearDoctorsNames(){ // нажатие на кнопку очистить имена
+            this.showlist_names = true
+            this.selectedDoctor = ""
+            // Vue обновит DOM
+            this.$nextTick(() => { /****** Этот код означает: "Подожди, пока Vue обновит DOM, затем найди внутри блока поле ввода и установи на него фокус". *******/
+              if (this.$refs.inputBlock) {
+                const input = this.$refs.inputBlock.querySelector('input')
+                if (input) input.focus()
+              }
+            })
+          },
+          clearSpecialize(){
+            this.showlist_specialization = true
+            this.selectedSpecialization = ""
+            // Vue обновит DOM
+            this.$nextTick(() => { /****** Этот код означает: "Подожди, пока Vue обновит DOM, затем найди внутри блока поле ввода и установи на него фокус". *******/
+              if (this.$refs.specBlock) {
+                const input = this.$refs.specBlock.querySelector('input')
+                if (input) input.focus()
+              }
+            })
+          },
+          handleClickOutside(event) {
+            const inputBlock = this.$refs.inputBlock
+            if (inputBlock && !inputBlock.contains(event.target)) {
+              this.showlist_names = false
+            }
+            const specBlock = this.$refs.specBlock
+            if (specBlock && !specBlock.contains(event.target)) {
+              this.showlist_specialization = false
+            }
+            const clinicBlock = this.$refs.clinicBlock
+            if (clinicBlock && !clinicBlock.contains(event.target)) {
+              this.showlist_clinic = false
+            }
+          },
+          loadJsonData() {
+          	const url = 'jsondocs_key_id.json';
+            	fetch(url)
+              .then(response => {
+              	// Проверяем, успешен ли ответ (статус 200-299)
+              	if (!response.ok) {
+                  	throw new Error(`HTTP ошибка: ${response.status}`);
+              	}
+                	return response.json(); // Преобразуем ответ в JSON
+              })
+              .then(data => {
+              	this.jsonData = data.doctors; // Сохраняем данные в свойство data              
+              	this.loading = false;
+                /******  *******/
+                this.$nextTick(() => {
+                  this.calcPriceRange();
+                });
+                /******  *******/
+              	console.log('Данные успешно загружены:', data);
+                // ✅ Теперь можно работать с данными напрямую
+                console.log('Тип данных:', Array.isArray(data) ? 'Массив' : 'Объект');
+                
+                // Если это массив
+                if (Array.isArray(data.doctors)) {
+                  console.log('Количество элементов:', data.length);
+                  console.log('Первый элемент:', data[0]);
+                  console.log('Последний элемент:', data[data.length - 1]);
+                }
+                
+                // Если это объект
+                if (typeof data === 'object' && !Array.isArray(data)) {
+                  console.log('Ключи объекта:', Object.keys(data));
+                  console.log('Значение по ключу:', data.someKey);
+                }
+                
+                // Можно перебирать элементы
+                if (Array.isArray(data)) {
+                  data.forEach((item, index) => {
+                    console.log(`Элемент ${index}:`, item);
+                  });
+                }
+              })
+              .catch(err => {
+              	this.error = err.message;
+              	this.loading = false;
+              	console.error('Ошибка загрузки:', err);
+              });
+          },
+          resetAll() {
+            this.selectedDoctor = '';
+            this.selectedSpecialization = '';
+            this.selectedClinic = '';
+
+            this.receptionType = 'clinic';
+            this.selectedGender = '';
+            this.selectedQualification = '';
+            this.selectedAcademicDegree = '';
+            this.selectedFrank = '';
+
+            // вернуть диапазон цен к дефолтному
+            this.priceMin = this.minPriceAll;
+            this.priceMax = this.maxPriceAll;
+
+            this.choosedClinic = 'Выберите клинику';
+
+            this.clearNamesBtn = false;
+            this.clearSpecializeBtn = false;
+            this.clearClinicBtn = false;
+
+            this.showlist_names = false;
+            this.showlist_specialization = false;
+            this.showlist_clinic = false;
+
+            this.visibleDoctors = this.doctorsPerPage;
+          },
+          calcPriceRange() {
+            let prices = [];
+
+            this.allDoctors.forEach(doc => {
+              if (!doc.prices) return;
+
+              const price =
+                Number(doc.prices.d_consultation || doc.prices.d_initial_consultation);
+
+              if (price) prices.push(price);
+            });
+
+            if (!prices.length) return;
+
+            this.minPriceAll = Math.min(...prices);
+            this.maxPriceAll = Math.max(...prices);
+
+            // автозаполнение инпутов
+            this.priceMin = this.minPriceAll;
+            this.priceMax = this.maxPriceAll;
+          }
+      },      
+      computed: {
+          filteredBaseDoctors() {
+              let result = this.allDoctors;
+
+              // 1. Имя
+              if (this.selectedDoctor) {
+                result = result.filter(doc =>
+                  doc.name.toLowerCase().includes(this.selectedDoctor.toLowerCase())
+                );
+              }
+
+              // 2. Специализация
+              if (this.selectedSpecialization) {
+                result = result.filter(doc => {
+                  const specs =
+                    doc.doc_positions?.doctor_positions_titles
+                      ?.split(',')
+                      .map(s => s.trim()) || [];
+
+                  return specs.some(spec =>
+                    spec.toLowerCase().includes(this.selectedSpecialization.toLowerCase())
+                  );
+                });
+              }
+
+              // 3. Клиника
+              if (this.selectedClinic) {
+                result = result.filter(doc =>
+                  doc.doc_clinics?.doc_clinics_info?.some(c =>
+                    c.metro === this.selectedClinic
+                  )
+                );
+              }
+
+              // 4. Тип приема
+              if (this.receptionType === 'home') {
+                result = result.filter(doc => doc.reception_type_home == 1);
+              }
+
+              // 5. Пол
+              if (this.selectedGender) {
+                result = result.filter(doc =>
+                  String(doc.gender) === this.selectedGender
+                );
+              }
+
+              // 6. Квалификационная категория
+              if (this.selectedQualification) {
+                result = result.filter(doc =>
+                  String(doc.fqualific) === this.selectedQualification
+                );
+              }
+
+              // 7. Ученая степень
+              if (this.selectedAcademicDegree) {
+                result = result.filter(doc =>
+                  doc.academic_degree === this.selectedAcademicDegree
+                );
+              }
+
+              // 8. Звание
+              if (this.selectedFrank) {
+                result = result.filter(doc =>
+                  doc.frank === this.selectedFrank
+                );
+              }
+
+              return result;
+          },
+          allClinics() {          
+            return Object.values(this.clinic_list); // перевели в массив
+          },        
+          allDoctors() {          
+            return Object.values(this.jsonData); // перевели в массив
+          },
+          filteredDoctors() {
+              let result = this.filteredBaseDoctors;
+
+              // цена
+              if (this.priceMin !== '' || this.priceMax !== '') {
+                result = result.filter(doc => {
+                  const priceRaw =
+                    doc.prices?.d_consultation ||
+                    doc.prices?.d_initial_consultation;
+
+                  const price = priceRaw ? Number(priceRaw) : null;
+
+                  if (price === null || Number.isNaN(price)) return true;
+
+                  if (this.priceMin !== '' && price < this.priceMin) return false;
+                  if (this.priceMax !== '' && price > this.priceMax) return false;
+
+                  return true;
+                });
+              }
+
+              return result.slice(0, this.visibleDoctors);
+            },
+          filteredSpecializations() {
+             if (!this.selectedSpecialization) {
+                return this.uniqueSpecializations;
+              }
+
+              return this.uniqueSpecializations.filter(spec =>
+                spec.name.toLowerCase().includes(this.selectedSpecialization.toLowerCase())
+              );
+          },
+          uniqueClinics() {
+            const clinics = this.allDoctors.flatMap(doctor => {
+              if (!doctor.doc_clinics?.doc_clinics_info) return [];
+
+              return doctor.doc_clinics.doc_clinics_info.map(c => c.metro);
+            });
+
+            return [...new Set(clinics)];
+          },
+          mergedClinics() {
+            // если выбрана специализация → показываем с количеством
+            if (this.selectedSpecialization) {
+              return this.clinicsWithCounts;
+            }
+
+            // иначе — старое поведение
+            return this.uniqueClinics.map(clinicName => {
+              const found = this.clinic_list.find(c => c.station === clinicName);
+
+              return {
+                name: clinicName,
+                image: found?.image || null,
+                distance: found?.distance || null
+              };
+            });
+          },
+          // отдельно для выпадающего списка
+          filteredNames() {
+            return this.filteredBaseDoctors.map(doc => doc.name);
+          },
+          uniqueSpecializations() {
+            let doctors = this.allDoctors;
+
+            // фильтр по клинике (как сделали ранее)
+            if (this.selectedClinic) {
+              doctors = doctors.filter(doctor => {
+                if (!doctor.doc_clinics?.doc_clinics_info) return false;
+
+                return doctor.doc_clinics.doc_clinics_info.some(clinic =>
+                  clinic.metro === this.selectedClinic
+                );
+              });
+            }
+
+            const map = {};
+
+            doctors.forEach(doctor => {
+              const titles = doctor.doc_positions?.doctor_positions_titles;
+              if (!titles) return;
+
+              titles.split(',').map(s => s.trim()).forEach(spec => {
+                if (!map[spec]) {
+                  map[spec] = 0;
+                }
+                map[spec]++;
+              });
+            });
+
+            // превращаем в массив
+            return Object.entries(map).map(([name, count]) => ({
+              name,
+              count
+            }));
+          },
+          clinicsWithCounts() {
+            let doctors = this.allDoctors;
+
+            // ✅ фильтр по специализации
+            if (this.selectedSpecialization) {
+              doctors = doctors.filter(doc => {
+                const specs = doc.doc_positions?.doctor_positions_titles
+                  ?.split(',')
+                  .map(s => s.trim()) || [];
+
+                return specs.some(spec =>
+                  spec.toLowerCase().includes(this.selectedSpecialization.toLowerCase())
+                );
+              });
+            }
+
+            const map = {};
+
+            doctors.forEach(doctor => {
+              if (!doctor.doc_clinics?.doc_clinics_info) return;
+
+              doctor.doc_clinics.doc_clinics_info.forEach(clinic => {
+                const name = clinic.metro;
+
+                if (!map[name]) {
+                  map[name] = 0;
+                }
+
+                map[name]++;
+              });
+            });
+
+            // превращаем в массив + добавляем данные из clinic_list
+            return Object.entries(map).map(([name, count]) => {
+              const found = this.clinic_list.find(c => c.station === name);
+
+              return {
+                name,
+                count,
+                image: found?.image || null,
+                distance: found?.distance || null
+              };
+            });
+          },
+          totalDoctorsCount() {
+            return this.filteredBaseDoctors.length;
+          },
+          selectedFiltersCount() {
+            let count = 1;
+
+            if (this.selectedDoctor) count++;
+            if (this.selectedSpecialization) count++;
+            if (this.selectedClinic) count++;
+
+            // если "В клинике" считается значением по умолчанию,
+            // то учитываем только "На дому"
+            if (this.receptionType === 'home') count++;
+
+            if (this.selectedGender) count++;
+            if (this.selectedQualification) count++;
+            if (this.selectedAcademicDegree) count++;
+            if (this.selectedFrank) count++;
+
+            return count;
+          },
+          hasActiveFilters() {
+            return (
+              !!this.selectedDoctor ||
+              !!this.selectedSpecialization ||
+              !!this.selectedClinic ||
+              this.receptionType === 'home' ||
+              !!this.selectedGender ||
+              !!this.selectedQualification ||
+              !!this.selectedAcademicDegree ||
+              !!this.selectedFrank ||
+              this.priceMin !== this.minPriceAll ||
+              this.priceMax !== this.maxPriceAll
+            );
+          },
+          mobileSpecializations() {
+            let specs = [...this.uniqueSpecializations];
+
+            // если выбрана специализация —
+            // поднимаем её наверх
+            if (this.selectedSpecialization) {
+              const selected = specs.find(
+                s => s.name === this.selectedSpecialization
+              );
+
+              specs = specs.filter(
+                s => s.name !== this.selectedSpecialization
+              );
+
+              if (selected) {
+                specs.unshift(selected);
+              }
+            }
+
+            // показываем только первые 10
+            return specs.slice(0, 10);
+          },
+          filteredMobileSpecializations() {
+            const search = this.mobileSpecializationSearch.trim().toLowerCase();
+
+            if (!search) {
+              return this.uniqueSpecializations;
+            }
+
+            return this.uniqueSpecializations.filter(spec =>
+              spec.name.toLowerCase().includes(search)
+            );
+          },
+          selectedClinicData() {
+            if (!this.selectedClinic) {
+              return {
+                name: '',
+                image: '',
+                distance: ''
+              };
+            }
+
+            const clinic = this.mergedClinics.find(
+              c => c.name === this.selectedClinic
+            );
+
+            return clinic || {
+              name: this.selectedClinic,
+              image: '',
+              distance: ''
+            };
+          }
+      },
+      watch: {
+        selectedDoctor(newVal) { // смотрим есть что-то в инпуте имен докторов для показа Очистить кнопки или нет
+          this.clearNamesBtn = newVal.length > 0
+          this.visibleDoctors = this.doctorsPerPage;
+        },
+        selectedSpecialization(newVal) { // смотрим есть что-то в инпуте специализаций для показа Очистить кнопки или нет
+          this.clearSpecializeBtn = newVal.length > 0
+          this.visibleDoctors = this.doctorsPerPage;
+        },
+        selectedClinic() {
+          this.visibleDoctors = this.doctorsPerPage;
+        },
+        selectedAcademicDegree() {
+          this.visibleDoctors = this.doctorsPerPage;
+        },
+        selectedFrank() {
+          this.visibleDoctors = this.doctorsPerPage;
+        }
+      },
+      mounted() {
+          this.loadJsonData();        
+          // Добавляем обработчик клика на весь документ
+          document.addEventListener('click', this.handleClickOutside)
+        },   
+      beforeDestroy() {
+        // Удаляем обработчик при уничтожении компонента
+        document.removeEventListener('click', this.handleClickOutside)
+      },
+  });
+  </script>
+  </body>
+  </html>
